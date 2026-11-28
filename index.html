@@ -1006,7 +1006,7 @@ const FX={autoSpd:v=>`オートバトルの速さ×${v}`,s_str:v=>`力+${v}`,s_v
  foeAtk:v=>`敵の攻撃力-${pc(v)}`,mpCut:v=>`とくぎの消費MP-${v}`,endure:v=>`戦闘ごとに${v}回 HP1で耐える`,barrier:v=>`戦闘開始時 最大HPの${pc(v)}のバリア`,
  itemPct:v=>`道具の効果+${pc(v)}`,dropPct:v=>`道具の入手率+${pc(v)}`,runPct:v=>`逃走成功率+${pc(v)}`,firstPct:v=>`1ターン目の与ダメージ+${pc(v)}`,
  streakPct:v=>`同じ行動を続けるたび与ダメージ+${pc(v)}`,magCrit:v=>`呪文の会心率+${pc(v)}`,healToDmg:v=>`回復量の${pc(v)}を敵にダメージ`,buffPct:v=>`気合ため等の倍率+${pc(v)}`,scoutPct:v=>`スカウト成功率+${pc(v)}`,
- winGold:v=>`バトルで得るジンバブエ+${pc(v)}`,confPct:v=>`混乱させる確率+${pc(v)}`,atkConf:v=>`「たたかう」で${pc(v)}の確率で混乱させる`,winExp:v=>`戦闘で得る経験値+${pc(v)}`,postHeal:v=>`戦闘後 HPが最大の${pc(v)}回復`,killHeal:v=>`敵を倒すと HPが最大の${pc(v)}回復`,killMp:v=>`敵を倒すと MP+${v}`,
+ winGold:v=>`バトルで得るジンバブエ+${pc(v)}`,lifesteal:v=>`与えたダメージの${pc(v)}をHPに吸収`,confPct:v=>`混乱させる確率+${pc(v)}`,atkConf:v=>`「たたかう」で${pc(v)}の確率で混乱させる`,winExp:v=>`戦闘で得る経験値+${pc(v)}`,postHeal:v=>`戦闘後 HPが最大の${pc(v)}回復`,killHeal:v=>`敵を倒すと HPが最大の${pc(v)}回復`,killMp:v=>`敵を倒すと MP+${v}`,
  atkPoison:()=>'「たたかう」で敵を毒にする',atkStun:v=>`「たたかう」で${pc(v)}の確率でしびれさせる`,atkSteal:v=>`「たたかう」で${pc(v)}の確率で道具を盗む`,openPbuff:v=>`戦闘開始から2ターン 全員の与ダメージ+${pc(v)}`,
  itemFree:v=>`${pc(v)}の確率で道具を消費しない`,evade:v=>`${pc(v)}の確率で敵の攻撃をかわす`,guardHeal:v=>`ぼうぎょすると HPが最大の${pc(v)}回復`,teamRegen:v=>`毎ターン 仲間全員のHPが${pc(v)}回復`,
  thorns:v=>`攻撃を受けると ダメージの${pc(v)}をやり返す`,bossPct:v=>`ボスへのダメージ+${pc(v)}`,multiPct:v=>`敵が2体以上のとき与ダメージ+${pc(v)}`};
@@ -1033,7 +1033,8 @@ function laneFull(L,li,job){
  const nPairs=TCOLS-1-BIGC.length,pairs=[];
  for(let i=0;i<nPairs;i++){const v=1+Math.floor(i/5),p=i===0&&L.entry?[L.entry,base[0][1]]:base[i%base.length];pairs.push([scaleEff(p[0],v),scaleEff(p[1],v)]);}
  const b=L.bigs||[],sk=b.find(x=>x&&x.skill);
- const ex0=sk?{n:sk.skill.name+'・改',skill:plusSkill(sk.skill)}:{n:'鍛錬',[sa]:5,[sb]:3};
+ /* 新しい（未踏の）ページは「・改」を作らない：技の強化は ・真→・極→・神 の4段階まで */
+ const ex0=sk&&!L.noPlus?{n:sk.skill.name+'・改',skill:plusSkill(sk.skill)}:{n:'鍛錬',[sa]:5,[sb]:3};
  const ex1={n:L.name+'の心得',[sa]:6,[sb]:4,hpFlat:20};
  return {pairs,bigs:[b[0]||ex1,ex0,b[1]||ex1,ex1,b[2]||{n:'極意',[sa]:8}],cap:L.cap};
 }
@@ -1075,10 +1076,10 @@ function genPageSkill(job,p,slot){
  const pairs=[...Object.entries(jt.t).map(([n,x])=>[n,x[0],x[1],x[2]]),...job.skills.filter(b=>!b.sig&&b.type!=='sig').map(b=>{const c=conv(b);return [b.name,c[0],c[1],b.mp];})];
  const pr=pairs[(p*3+slot*5)%pairs.length],sp=[pr[1],pr[2],pr[3]],nm=pr[0]+pageSuf(p)+(slot>=pairs.length?'弐':'');
  const s={name:nm,type:'sig',kind:sp[0],p:{...sp[1]},mp:(sp[2]||4)+2*(p-1),jt:true};s.p=scaleSkillP(s,p);s.desc=sigDesc(s)+`（${p}枚目）`;return s;}
-function pageJob(job,p){
+function pageJob(job,p,v2){
  const vS=p,vP=1+.5*(p-1),sc=(e,v)=>e?scaleEff(e,v):e;let slot=0;
- return {...job,lanes:job.lanes.map(L=>({...L,name:L.name+pageSuf(p),entry:sc(L.entry,vS),pairs:(L.pairs||[]).map(pr=>pr.map(e=>sc(e,vS))),
-  bigs:(L.bigs||[]).map(b=>{if(!b)return b;if(b.skill){const k=genPageSkill(job,p,slot++);return k?{n:k.name,skill:k}:{...sc(b,vP),n:b.n+pageSuf(p)};}const e=sc(b,vP);if(p===2&&job===JOBS.x7e&&e.dblAct)e.act3=true;if(job===JOBS.x7d&&e.mikiri){delete e.mikiri;delete e.stackPct;e.mikiri2=true;}if(job===JOBS.x7c&&e.lovely){delete e.lovely;e.lovely2=true;}return {...e,n:(b.n||'')+pageSuf(p)};}),
+ return {...job,lanes:job.lanes.map(L=>({...L,noPlus:!!v2,name:L.name+pageSuf(p),entry:sc(L.entry,vS),pairs:(L.pairs||[]).map(pr=>pr.map(e=>sc(e,vS))),
+  bigs:(L.bigs||[]).map(b=>{if(!b)return b;if(b.skill){const k=v2?genPageSkill2(job,p,slot++):genPageSkill(job,p,slot++);return k?{n:k.name,skill:k}:{...sc(b,vP),n:b.n+pageSuf(p)};}const e=sc(b,vP);if(p===2&&job===JOBS.x7e&&e.dblAct)e.act3=true;if(job===JOBS.x7d&&e.mikiri){delete e.mikiri;delete e.stackPct;e.mikiri2=true;}if(job===JOBS.x7c&&e.lovely){delete e.lovely;e.lovely2=true;}return {...e,n:(b.n||'')+pageSuf(p)};}),
   cap:L.cap?{...sc(L.cap,vP),n:(L.cap.n||'')+pageSuf(p)}:L.cap}))};
 }
 /* 上限に届いたあとのページでは、上限のある効果を能力値アップにおきかえる（ムダにならないように） */
@@ -1097,20 +1098,24 @@ function ovfEff(e,job,p){if(!e)return e;let o=null;
  for(const[k,v] of Object.entries(e)){if(!OVF_ST[k]||typeof v!=='number')continue;const f=ovfFrom(job,k,p);if(!f||p<f)continue;
   o=o||{...e};delete o[k];const st=OVF_ST[k],amt=Math.max(1,Math.round(Math.abs(v)*(k==='endure'?10:st==='all'?20:40)));o[st]=(o[st]||0)+amt;}
  return o||e;}
-function pageG(job,p){
+function pageG(job,p){return pageGV(job,p,0);}
+/* 2枚目以降：v0＝今までの技（すでに覚えたページ用）、v1＝新しい被らない技（まだのページ）。v1のマスはQから始まるID */
+function pageGV(job,p,v){
  if(p<=1)return job.G||(job.G=buildTree(job));
- job.GP=job.GP||{};if(job.GP[p])return job.GP[p];
- const g=buildTreeRaw(pageJob(job,p)),pf=id=>id==='root'?pageRoot(p):`P${p}${id}`;
+ const CK=v?'GQ':'GP';job[CK]=job[CK]||{};if(job[CK][p])return job[CK][p];const PX=v?'Q':'P';
+ const g=buildTreeRaw(pageJob(job,p,v)),pf=id=>id==='root'?`${PX}${p}root`:`${PX}${p}${id}`;
  const nodes=g.nodes.map(n=>({...n,id:pf(n.id),page:p,eff:ovfEff(n.eff,job,p)})),edges=g.edges.map(([a,b])=>[pf(a),pf(b)]);
  const adj={};nodes.forEach(n=>adj[n.id]=[]);edges.forEach(([a,b])=>{adj[a].push(b);adj[b].push(a);});
- return job.GP[p]={nodes,edges,adj,by:Object.fromEntries(nodes.map(n=>[n.id,n])),page:p,job:pageJob(job,p)};
+ return job[CK][p]={nodes,edges,adj,by:Object.fromEntries(nodes.map(n=>[n.id,n])),page:p,job:pageJob(job,p,v),rootId:`${PX}${p}root`,v};
 }
 function buildTree(job){
  const g=buildTreeRaw(job);
- g.by=new Proxy(g.by,{get:(t,k)=>{if(k in t)return t[k];if(typeof k==='string'){const m=k.match(/^P(\d+)/);if(m)return pageG(job,+m[1]).by[k];}return undefined;}});
+ g.by=new Proxy(g.by,{get:(t,k)=>{if(k in t)return t[k];if(typeof k==='string'){const m=k.match(/^([PQ])(\d+)/);if(m)return pageGV(job,+m[2],m[1]==='Q'?1:0).by[k];}return undefined;}});
  return g;
 }
-const pageOpen=(m,p)=>p<=1||pageG(m.job,p-1).nodes.some(n=>n.kind==='cap'&&m.tree.includes(n.id));
+const pageVer=(m,p)=>(m.tree||[]).some(id=>{const r=/^P(\d+)/.exec(id);return r&&+r[1]===p;})?0:1;
+const pageGm=(m,p)=>p<=1?pageG(m.job,1):pageGV(m.job,p,pageVer(m,p));
+const pageOpen=(m,p)=>p<=1||pageGm(m,p-1).nodes.some(n=>n.kind==='cap'&&m.tree.includes(n.id));
 const pagesOpen=m=>{let p=1;while(pageOpen(m,p+1)&&p<999)p++;return p;};
 
 /* 旧ツリー（9列）で使ったSPを計算して返す */
@@ -1171,7 +1176,7 @@ function skillDesc0(s){
  if(s.pbuff&&s.type==='buff')return '全員の攻撃力アップ（3ターン）';
  if(s.healAll)return `みんなのHPを回復（魔力×${s.pow}）`;
  if(s.type==='multi')return `${s.hits}回攻撃（力×${s.pow}ずつ）`;
- if(s.type==='phys')return `力×${s.pow}の一撃${s.crit?'・必ず会心':''}${s.steal?`・${pc(s.steal)}で道具を奪う`:''}${s.self?'・反動あり':''}`;
+ if(s.type==='phys')return `力×${s.pow}の一撃${s.drain?`・与ダメの${pc(s.drain)}を吸収`:''}${s.crit?'・必ず会心':''}${s.steal?`・${pc(s.steal)}で道具を奪う`:''}${s.self?'・反動あり':''}`;
  if(s.type==='mag')return `魔力×${s.pow}の呪文${s.freeze?`・${pc(s.freeze)}で凍結`:''}`;
  if(s.type==='heal')return `HPを回復（魔力×${s.pow}）`;
  if(s.type==='hybrid')return `${STN[s.stats[0]]}＋${STN[s.stats[1]]}で攻撃${s.sideTxt}`;
@@ -1280,10 +1285,10 @@ function renderAlloc(msg,next){
 function renderTree(next,msg){
  wide(true);
  const maxP=pagesOpen(P);let pg=window._tpage==='F'&&P.fused?'F':Math.min(+window._tpage||maxP,maxP);
- const GOF=p=>p==='F'?fusionG(P):pageG(P.job,p);let G=GOF(pg),PJ=pg==='F'||pg>1?G.job:P.job;
+ const GOF=p=>p==='F'?fusionG(P):pageGm(P,p);let G=GOF(pg),PJ=pg==='F'||pg>1?G.job:P.job;
  const TL=()=>pg==='F'?(P.ftree=P.ftree||[]):P.tree;const X=x=>40+x*62,Y=y=>30+y*54,W=X(TCOLS)+150,H=Y(8)+34;
  let sel=null,pick=[];
- const own=id=>id===(pg==='F'?'Froot':pageRoot(pg))||TL().includes(id);
+ const own=id=>id===(pg==='F'?'Froot':(G.rootId||pageRoot(pg)))||TL().includes(id);
  const ownP=id=>own(id)||pick.includes(id);
  const avail=n=>!ownP(n.id)&&G.adj[n.id].some(ownP);
  const pcost=()=>pick.reduce((t,id)=>t+(G.by[id].cost||0),0),left=()=>P.sp-pcost();
@@ -1539,13 +1544,34 @@ function evoSprite(f,g,uid,pal){
  }
  s+=sparks(6+lv*4);
  return `<svg viewBox="0 0 200 200" aria-hidden="true">${defs}<ellipse cx="100" cy="194" rx="60" ry="6" fill="#0006"/>${s}</svg>`;}
+
+/* ===== 進化形（悪魔・ドラゴン・神の同系統配合）：姿が変わるたびに 固有技に効果がプラスされ、技とスキルツリーも強く・新しくなる ===== */
+const evoTier=g=>Math.min(5,Math.ceil(g/6))+(g>30?Math.floor((g-30)/10)+1:0);
+const EVO_SIG={
+ demon:{n:'デモンズ・ゲート',base:['burnAll',{k:1.6}],add:[['weakAll',{v:.15}],['mpDrain',{k:1.2}],['execute',{th:.2,k:1.6}],['bomb',{t:2,k:2.4}]]},
+ dragon:{n:'ドラゴニック・ノヴァ',base:['aoe',{k:1.7,x:{armor:.2}}],add:[['growth',{v:.15}],['barrier',{k:1.5}],['arrows',{n:3,k:1,one:true}],['critAll',{n:1}]]},
+ god:{n:'ディバイン・グレイス',base:['healAll',{k:2}],add:[['regenAll',{n:3,p:.05}],['aoe',{k:1.3,mag:1,x:{stun:.2}}],['reviveAll',{p:.3}],['guardAll',{n:2}]]}};
+const TIERSUF=['','・弐','・参','・肆','・伍','・極','・神','・覇','・天','・無双','・終'];
+function evoSigOf(f,g){const E=EVO_SIG[f];if(!E)return null;const t=evoTier(g),fk=1+.06*(g-1);
+ const sc=([k,q])=>{const o={...q};if(typeof o.k==='number')o.k=+(o.k*fk).toFixed(2);if(typeof o.v==='number')o.v=Math.min(.5,+(o.v*fk).toFixed(2));if(typeof o.p==='number')o.p=Math.min(k==='reviveAll'?.6:.15,+(o.p*fk).toFixed(3));if(typeof o.th==='number')o.th=Math.min(.35,+(o.th*(1+.02*(g-1))).toFixed(2));if(o.x)o.x={...o.x};return [k,o];};
+ const seq=[sc(E.base),...E.add.slice(0,Math.min(4,t-1)).map(sc)];
+ return [E.n+(t-1<TIERSUF.length?TIERSUF[t-1]:'・'+t),'combo',{seq},10+3*t];}
+function ensureEvoJob(f,t){const key=`evj_${f}_${t}`;if(JOBS[key])return key;const base=JOBS['mon_'+f];if(!base)return 'mon_'+f;
+ const v=1+.2*t,sE=e=>e?scaleEff(e,v):e;
+ const j={...base,name:evoName(f,t),desc:`${evoName(f,t)}だけが持つスキルツリー（姿が変わるたびに強くなる）`,special:true,monJob:true,evoJob:true,fam:f,skOff:4,G:null,GP:null,GQ:null,_skl:null,_rs:null,_of:null,
+  lanes:base.lanes.map((L,li)=>({...L,name:evoName(f,t)+'・'+pgStrip(L.name),entry:sE(L.entry),pairs:(L.pairs||[]).map(pr=>pr.map(sE)),bigs:(L.bigs||[]).map(b=>!b?b:b.skill?{__sk:1}:{...sE(b),n:b.n}),cap:L.cap?{...sE(L.cap),n:L.cap.n}:L.cap}))};
+ JOBS[key]=j;JT[key]={t:{},p:[]};const Ls=jobSkList(j,key);let si=0;
+ j.lanes.forEach(L=>{L.bigs=L.bigs.map(b=>b&&b.__sk?(Ls[si]?(()=>{const sk=mkSkSig(Ls[si++],1+Math.ceil(t/2));return {n:sk.name,skill:sk};})():null):b);});
+ return key;}
+function evoSkills(f,g){const t=evoTier(g),key=ensureEvoJob(f,t),L=jobSkList(JOBS[key],key);if(!L.length)return [];
+ return [L[L.length-1],L[L.length-2]].filter(Boolean).map(it=>[it[0],it[1],scaleSkillP({type:'sig',kind:it[1],p:{...it[2]}},1+Math.ceil(g/6)),(it[3]||5)+t]);}
 /* 同系統配合で進化する系統 */
 const EVO_FAMS=['demon','dragon','god'];
 const evoG=sp=>sp&&sp.evo?(sp.evoGen||(sp.multi?30:sp.evo)):0;
 function evoSpecies(k){const m=k.match(/^ev_(demon|dragon|god)_(\d{1,3})$/);if(!m)return undefined;const f=m[1],g=+m[2];if(g<1)return undefined;
  const P=EVO_PAL[f][(Math.min(5,Math.ceil(g/6))-1)%EVO_PAL[f].length];
  const tier=Math.min(5,Math.ceil(g/6))+(g>30?Math.floor((g-30)/10)+1:0);
- return {id:k,fam:f,name:evoName(f,tier),rank:Math.min(10,2+Math.floor(g/12)),style:'cool',c1:P[1],c2:P[2],var:0,eyes:2,horn:f!=='god',evo:tier,evoGen:g,evoFam:f,gen:true,mul:+(1+.004*g).toFixed(3)};}
+ return {id:k,fam:f,name:evoName(f,tier),rank:Math.min(10,2+Math.floor(g/12)),style:'cool',c1:P[1],c2:P[2],var:0,eyes:2,horn:f!=='god',evo:tier,evoGen:g,evoFam:f,gen:true,mul:+(1+.004*g).toFixed(3),esig:evoSigOf(f,g),xsk:evoSkills(f,g)};}
 function pierrotSprite(t,uid){
  t=Math.max(1,t|0);const P=dpPal(t),u='dp'+t+String(uid||'').replace(/[^a-zA-Z0-9]/g,''),dk='#0a0610',W='#f4efe8';
  const big=t>=2,wing=t>=3,crown=t>=4,halo=t>=5,horn=t>=3,arms4=t>=6;
@@ -2127,7 +2153,7 @@ function heroSprite(m,mode){
 }
 const MREG={slime:[100,140,48,30],beast:[100,146,44,24],bird:[100,118,36,32],bug:[100,152,34,18],plant:[100,108,30,28],material:[100,134,40,30],undead:[100,120,40,40],dragon:[100,146,34,26],demon:[100,146,26,26],spirit:[100,130,28,30]};
 function monTraits(sp){
- if(sp._t)return sp._t;const n=sp.name,h=hashS(sp.id+n),t={deco:[],pat:['none','spots','stripes','none','spots'][h%5],sx:1+((h>>4)%17-8)/100,sc:Math.min(1.12,.88+sp.rank*.05)};
+ if(sp._t)return sp._t;const n=sp.name,h=hashS(sp.id+n),t={deco:[],pat:['none','spots','stripes','none','spots'][h%5],sx:1+((h>>>4)%17-8)/100,sc:Math.min(1.12,.88+sp.rank*.05)};
  const has=(...w)=>w.some(x=>n.includes(x));
  if(has('王','キング','帝','主'))t.deco.push('crown');
  if(has('姫','ヒメ','リリス'))t.deco.push('tiara');
@@ -2964,7 +2990,7 @@ const MSIGC={},JKINDS={};
 const sKinds=x=>x&&x.type==='sig'?(x.kind==='combo'?(x.p.seq||[]).map(q=>q[0]):[x.kind]):[];
 function jobKinds(jk){if(JKINDS[jk])return JKINDS[jk];const j=JOBS[jk],o=new Set();if(j){(j.lanes||[]).forEach(L=>(L.bigs||[]).forEach(b=>{if(b&&b.skill)sKinds(b.skill).forEach(k=>o.add(k));}));
  Object.values((JT[jk]||{}).t||{}).forEach(v=>o.add(v[0]));}return JKINDS[jk]=o;}
-function monSig(sp,jk){if(!sp)return null;const key=sp.id+'|'+(jk||'');if(MSIGC[key])return MSIGC[key];if(sp.xsig)return MSIGC[key]=mkMSig(sp.xsig);const d=MFAM[sp.fam];if(!d)return null;
+function monSig(sp,jk){if(!sp)return null;const key=sp.id+'|'+(jk||'');if(MSIGC[key])return MSIGC[key];if(sp.esig&&jk&&/^evj_/.test(jk))return MSIGC[key]=mkMSig(sp.esig);if(sp.xsig)return MSIGC[key]=mkMSig(sp.xsig);const d=MFAM[sp.fam];if(!d)return null;
  let h=0;for(const c of String(sp.id))h=(h*31+c.charCodeAt(0))>>>0;const ks=jobKinds(jk||('mon_'+sp.fam));
  let b=null;for(let i=0;i<d.sig.length;i++){const c=d.sig[(h+i)%d.sig.length],cs=c[1]==='combo'?c[2].seq.map(q=>q[0]):[c[1]];if(!cs.some(k=>ks.has(k))){b=c;break;}}
  if(!b)b=d.sig[h%d.sig.length];const f=1+.07*Math.max(0,(sp.rank||1)-1);
@@ -2992,7 +3018,97 @@ function makeMonMix(a,b){
  if(GS){GS.mjobs=GS.mjobs||{};GS.mjobs[key]={a,b};}return key;}
 const HUMAN=['warrior','mage','priest'];
 
+/* ===== 新しい技の作り方：職業ごとに被らない技リスト（2枚目以降のスキルツリー・特別職で使う） ===== */
+const EXK=new Set(['goldDmg','richDmg','harvest','timestop','petHeal','combo']);
+const NO7=k=>!/^(x7|bsk|mon_|ex_|mx|monster$)/.test(k);
+let SKPOOL=null;
+function skPool(){if(SKPOOL)return SKPOOL;SKPOOL=[];const seen=new Set();
+ for(const [k,d] of Object.entries(JT)){if(!NO7(k)||!JOBS[k]||JOBS[k].monJob)continue;
+  for(const v of Object.values(d.t||{})){if(EXK.has(v[0]))continue;const x=v[1]||{};if(x.dblAct||x.mikiri||x.lovely)continue;const sig=v[0]+JSON.stringify(x);if(seen.has(sig))continue;seen.add(sig);SKPOOL.push(v);}}
+ return SKPOOL;}
+const KW={hit:['の一撃','の剛撃','の一閃','の痛撃'],aoe:['の大旋風','の嵐','の大波','の大爆発'],arrows:['の乱れ撃ち','の連撃','の百連打'],heal1:['の手当て','の癒し'],healAll:['の大回復','の恵み','の慈雨'],
+ regenAll:['の息吹','の安らぎ'],reviveAll:['の奇跡','の再臨'],guardAll:['の大結界','の守り'],barrier:['の障壁','の盾'],shield1:['の守護','の庇い'],sleep:['の子守歌','の幻惑'],weakAll:['の威圧','の重圧'],
+ breakDef:['の鎧砕き','の崩し'],mark:['の見極め','の狙い撃ち'],execute:['のとどめ','の断罪'],berserk:['の捨て身','の狂撃'],critAll:['の極意','の覚醒'],growth:['の修練','の集中'],counter:['の返し技','の迎撃'],
+ dodge:['の身のこなし','の残像'],sumo:['の踏ん張り','の構え'],crowd:['の総攻撃','の大号令'],burnAll:['の業火','の灼熱'],bomb:['の時限弾','の大爆弾'],charm:['の魅了','の誘惑'],mpAll:['の魔力供給'],mpDrain:['の魔力奪取'],
+ sacrHeal:['の献身'],fullHeal:['の大治療'],selfBomb:['の自爆'],allyHit:['の援軍','の助っ人'],lesson:['の講義'],random:['の気まぐれ'],swap:['の入れ替え'],revenge:['の逆襲'],buffMeal:['の振る舞い'],dropUp:['の目利き'],lucky:['の幸運'],charge:['の溜め撃ち']};
+function hstr(t){let h=2166136261;for(const c of String(t))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;}
+let SKN_ALL=null;
+function allSkNames(){if(SKN_ALL)return SKN_ALL;SKN_ALL=new Set();for(const j of Object.values(JOBS)){(j.skills||[]).forEach(x=>x&&SKN_ALL.add(x.name));(j.lanes||[]).forEach(L=>(L.bigs||[]).forEach(b=>b&&b.skill&&SKN_ALL.add(b.skill.name)));}
+ for(const d of Object.values(JT))Object.keys(d.t||{}).forEach(n=>SKN_ALL.add(n));return SKN_ALL;}
+const USED_SKN=new Set();
+const pgStrip=n=>String(n||'').replace(/・(真|極|神|覇|天|無双|終|第\d+式)$/,'');
+/* 効果も全職業・全モンスターで被らないように：「その職業らしい技の型」＋「追加効果」の組み合わせを作り、まったく同じ効果は1つだけにする */
+const r2=v=>typeof v==='number'?Math.round(v*100)/100:v;
+const sigKey=(k,q)=>k+'|'+JSON.stringify(q,(kk,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(x=>[x,r2(v[x])])):r2(v));
+let USED_SIG=null;
+function baseSigs(){if(USED_SIG)return USED_SIG;USED_SIG=new Set();
+ const add=(k,q)=>{if(k==='combo'&&q&&q.seq)q.seq.forEach(([a,b])=>USED_SIG.add(sigKey(a,b)));USED_SIG.add(sigKey(k,q));};
+ for(const d of Object.values(JT))for(const v of Object.values(d.t||{}))add(v[0],v[1]);
+ for(const j of Object.values(JOBS)){(j.lanes||[]).forEach(L=>(L.bigs||[]).forEach(b=>{if(b&&b.skill&&b.skill.type==='sig')add(b.skill.kind,b.skill.p);}));if(j.sig)add(j.sig.kind,j.sig.p);}
+ return USED_SIG;}
+const XOPT=[['poison',1],['stun',.25],['freeze',.25],['weaken',.2],['armor',.2],['drain',.35],['crit',1],['pierce',1],['steal',.25],['stun',.35],['weaken',.3],['armor',.3],['drain',.5]];
+const XKIND=new Set(['hit','aoe']);
+const CEXTRA=[['regenAll',{n:2,p:.04}],['barrier',{k:1}],['weakAll',{v:.12}],['mark',{n:2,v:.2}],['growth',{v:.1}],['guardAll',{n:1}],['mpAll',{v:4}],['breakDef',{n:1}],['weakAll',{v:.18}],['regenAll',{n:3,p:.03}],['barrier',{k:1.4}],['mark',{n:3,v:.15}]];
+let SKL_STATIC=false;
+function jobSkList(job,key){if(job._skl)return job._skl;
+ const pool=skPool(),jk=jobKinds(key)||new Set(),base=allSkNames(),US=baseSigs(),local=new Set(),localN=new Set();
+ const flav=[...new Set([job.name,...job.lanes.map(L=>pgStrip(L.name)),...job.lanes.map(L=>pgStrip(L.cap&&L.cap.n)).filter(Boolean)])];
+ const sc=pool.map((v,i)=>[v,i,(jk.has(v[0])?2.5:1)*(.3+(hstr(key+'#'+i)%1000)/1000)]).sort((a,b)=>b[2]-a[2]);
+ const out=[],kc={};
+ for(const [v,vi] of sc)for(let vv=0;vv<2;vv++){if((kc[v[0]]=(kc[v[0]]||0)+1)>5)continue;
+  let made=null;
+  for(let a=0;a<24&&!made;a++){const h=hstr(key+'@'+vi+'@'+a+(vv?'#v':'')),jit=+(.85+(h%7)*.05).toFixed(2);const q={...v[1]};if(typeof q.k==='number')q.k=+(q.k*jit).toFixed(2);
+   let k2,q2;
+   if(XKIND.has(v[0])){const x={...(q.x||{})};const ex=XOPT[(h>>>4)%XOPT.length];if(x[ex[0]]&&a<20)continue;x[ex[0]]=ex[1];q.x=x;k2=v[0];q2=q;}
+   else{const ce=CEXTRA[(h>>>4)%CEXTRA.length];if(ce[0]===v[0])continue;k2='combo';q2={seq:[[v[0],q],[ce[0],{...ce[1]}]]};}
+   const key2=sigKey(k2,q2);if(US.has(key2)||local.has(key2))continue;made=[k2,q2,(v[2]||4)+1,key2];}
+  if(!made)continue;
+  const ws=KW[v[0]]||['の技'];let nm=null;
+  for(let t=0;t<flav.length*ws.length;t++){const c=flav[(out.length+t)%flav.length]+ws[(hstr(key+v[0]+t))%ws.length];if(!base.has(c)&&!USED_SKN.has(c)&&!localN.has(c)){nm=c;break;}}
+  if(!nm)continue;if(SKL_STATIC)USED_SKN.add(nm);else localN.add(nm);if(SKL_STATIC)US.add(made[3]);else local.add(made[3]);out.push([nm,made[0],made[1],made[2]]);if(out.length>=48)break;}
+ {const g={},ord=[];out.forEach(x=>{const kk=x[1]==='combo'?x[2].seq[0][0]:x[1];if(!g[kk]){g[kk]=[];ord.push(kk);}g[kk].push(x);});const rr=[];for(let r=0;rr.length<out.length;r++)ord.forEach(kk=>{if(g[kk][r])rr.push(g[kk][r]);});out.length=0;out.push(...rr);}
+ return job._skl=out;}
+const mkSkSig=(it,p)=>{const s={name:it[0],type:'sig',kind:it[1],p:{...it[2]},mp:(it[3]||4)+2*Math.max(0,p-1),jt:true};if(p>1)s.p=scaleSkillP(s,p);s.desc=sigDesc(s)+(p>1?`（${p}枚目）`:'');return s;};
+/* 2枚目以降の技：各ページで新しい技が出て、次のページから「・真」「・極」「・神」と最大4段階まで成長する */
+const GROW=['','・真','・極','・神'];
+function genPageSkill2(job,p,slot){const key=Object.keys(JOBS).find(k=>JOBS[k]===job);if(!key)return null;const L=jobSkList(job,key);if(!L.length)return null;
+ const k=slot%4;let q=p-k,st=k;if(q<2){q=p;st=0;}
+ /* 新しい技の通し番号：ページごとの「新しく出る技」を数えて詰める */
+ const nNew=r=>[0,1,2,3].filter(x=>r-x<2||x===0).length,before=r=>{let c=0;for(let x=2;x<r;x++)c+=nNew(x);return c;};
+ const j0=[0,1,2,3].filter(x=>q-x<2||x===0).indexOf(q===p?k:0);
+ const idx=before(q)+Math.max(0,j0)+(job.skOff||(job.exOf?4:0)),it=L[idx%L.length],rep=Math.floor(idx/L.length);
+ const s=mkSkSig(it,q+st);s.mp=(it[3]||4)+2*(q-1)+2*st;s.name=it[0]+(rep?['','・弐','・参','・肆','・伍'][Math.min(rep,4)]:'')+GROW[st];s.desc=sigDesc(s)+(st?`（${st+1}段階目）`:`（${p}枚目）`);return s;}
+
+/* ===== 特別職：職業ごとに1つ（「伝説の○○」）。元の職の特徴を引きつぎつつ、技は新しく作る ===== */
+function makeExJob(k){const o=JOBS[k];if(!o||o.special||o.monJob||!NO7(k))return;const key='ex_'+k;
+ const sE=(e,v)=>{if(!e)return e;const x=scaleEff(e,v);delete x.dblAct;delete x.act3;delete x.mikiri;delete x.mikiri2;delete x.lovely;delete x.lovely2;delete x.stackPct;return x;};
+ const up=b=>{const c={...b,name:b.name+'・極意',mp:(b.mp||0)+1};if(c.pow)c.pow=+(c.pow*1.35).toFixed(2);if(c.turns)c.turns+=1;c.desc=skillDesc(c);return c;};
+ const j={name:'伝説の'+o.name,desc:`${o.name}を極めた者だけがなれる上位職`,color:o.color,arch:o.arch,special:true,exOf:k,
+  base:Object.fromEntries(Object.entries(o.base).map(([a,v])=>[a,Math.round(v*1.2)+1])),
+  look:{...o.look,x:[...new Set([...((o.look&&o.look.x)||[]),'cape'])],c2:'#ffd54a'},
+  skills:(o.skills||[]).filter(b=>b&&b.type!=='sig').map(up),
+  lanes:o.lanes.map(L=>({...L,name:'極・'+pgStrip(L.name),entry:sE(L.entry,1.5),pairs:(L.pairs||[]).map(pr=>pr.map(e=>sE(e,1.5))),
+   bigs:(L.bigs||[]).map(b=>!b?b:b.skill?{__sk:1}:{...sE(b,1.3),n:'極・'+(b.n||'')}),cap:L.cap?{...sE(L.cap,1.3),n:'伝説の'+pgStrip(L.cap.n)}:L.cap}))};
+ JOBS[key]=j;JT[key]={t:{},p:[]};
+ const Ls=jobSkList(j,key);let si=0;j.lanes.forEach(L=>{L.bigs=L.bigs.map(b=>b&&b.__sk?(Ls[si]?(()=>{const sk=mkSkSig(Ls[si++],1);return {n:sk.name,skill:sk};})():null):b);});
+ const os=o.sig;if(os){const first=os.kind==='combo'&&os.p.seq?os.p.seq[0]:[os.kind,os.p];const f2=[first[0],scaleSkillP({type:'sig',kind:first[0],p:{...first[1]}},2)];
+  const it=Ls.find((x,i)=>i>=4&&x[1]!==first[0]&&!['reviveAll','fullHeal','sacrHeal'].includes(x[1]))||Ls[4]||Ls[0];
+  const seq=[f2,[it[1],scaleSkillP({type:'sig',kind:it[1],p:{...it[2]}},2)]];
+  const sg={name:pgStrip(os.name)+'・極',type:'sig',kind:'combo',p:{seq},mp:(os.mp||8)+4,sig:true};sg.desc='【固有】'+SIGD.combo(sg.p);j.sig=sg;j.skills.push(sg);}}
+SKL_STATIC=true;
+Object.keys(JOBS).filter(k=>NO7(k)&&!JOBS[k].special&&!JOBS[k].monJob).forEach(makeExJob);
+/* すべての職業・モンスターの技リストを決まった順で先に作る（毎回同じ結果になるように） */
+Object.keys(JOBS).sort().forEach(k=>{try{jobSkList(JOBS[k],k);}catch(e){}});
+SKL_STATIC=false;
+
+
 Object.entries(FAMS).forEach(([f,F])=>CATS['slay_'+f]={label:`${F.name}討伐`,base:3,pre:[F.name.slice(0,2)],suf:['狩り','殺し','払い','祓い'],gen:t=>({eff:{['slay_'+f]:+(.15+.1*t).toFixed(2)}})});
+/* ガチャ追加カテゴリ：状態異常・吸収反撃・特効・サポート（どれも上限つき。★7専用の動きは入れない） */
+const FAMK=()=>Object.keys(FAMS).filter(f=>f!=='god');
+CATS.ail={label:'状態異常',base:0,pre:['毒','痺','凍','眠'],suf:['牙','針','霧','術'],gen:t=>{const r=Math.random();return r<.3?{eff:{atkPoison:1,s_agi:1+Math.floor(t/2)}}:r<.6?{eff:{atkStun:+(.04+.02*t).toFixed(2)}}:{skill:Math.random()<.5?{type:'phys',pow:+(1.6+.25*t).toFixed(1),mp:4+t,poison:1,stun:+(.15+.03*t).toFixed(2)}:{type:'mag',pow:+(1.8+.3*t).toFixed(1),mp:4+t,freeze:+(.25+.04*t).toFixed(2)}};}};
+CATS.drain={label:'吸収・反撃',base:0,pre:['吸','喰','返','報'],suf:['牙','刃','鏡','陣'],gen:t=>{const r=Math.random();return r<.35?{eff:{lifesteal:+(.04+.015*t).toFixed(3)}}:r<.6?{eff:{counter:+(.3+.06*t).toFixed(2)}}:r<.8?{eff:{thorns:+(.1+.04*t).toFixed(2)}}:{skill:{type:'phys',pow:+(1.8+.3*t).toFixed(1),mp:4+t,drain:+(.3+.04*t).toFixed(2)}};}};
+CATS.slay={label:'特効',base:0,pre:['破','討','祓','滅'],suf:['魔','竜','邪','獣'],gen:t=>Math.random()<.75?{eff:{['slay_'+pick(FAMK())]:+(.2+.08*t).toFixed(2)}}:{skill:{type:'phys',pow:+(2+.3*t).toFixed(1),mp:5+t,crit:true}}};
+CATS.sup={label:'サポート',base:0,pre:['援','護','導','励'],suf:['旗','歌','陣','鈴'],gen:t=>{const r=Math.random();return r<.25?{eff:{teamRegen:+(.01+.004*t).toFixed(3)}}:r<.45?{eff:{mpRegen:1+Math.floor(t/3)}}:r<.65?{eff:{openPbuff:+(.05+.02*t).toFixed(2)}}:r<.8?{eff:{barrier:+(.04+.02*t).toFixed(2)}}:{skill:Math.random()<.5?{type:'sanct',turns:3+Math.floor(t/4),mp:6+t}:{type:'buff',pbuff:true,mp:3+t}};}};
 CATS.scout={label:'スカウト',base:3,pre:['友','絆','縁','誘'],suf:['の手','の笛','の心'],gen:t=>({eff:{scoutPct:+(.1+.06*t).toFixed(2)}})};
 
 /* ===== 状態と計算（P＝いま操作・表示しているキャラ） ===== */
@@ -3046,7 +3162,7 @@ const SPLIT_CAP=new Set(['scoutPct','dmgPct','physPct','magPct','atkPct','critDm
 /* 上限：回避80%・受けるダメージ−80%まで、会心は基本とあわせて100%まで、確率の効果は100%まで（与ダメージ%などは無限） */
 const MOD_CAP={evade:.8,crit:.92,magCrit:1,echo:1,atkStun:1,atkSteal:1,itemFree:1,
  foeAtk:.8,hpRegen:.3,teamRegen:.3,guardHeal:.3,killHeal:.3,postHeal:.3,barrier:.5,thorns:1,healToDmg:1,endure:2,
- dmgPct:1,physPct:1,magPct:1,atkPct:1,critDmg:1,healPct:1,bossPct:1,multiPct:1,firstPct:1,lowAtk:1,openPbuff:1,streakPct:.2,buffPct:2,winGold:1,winExp:.5,confPct:.5,atkConf:.6,scoutPct:1};
+ dmgPct:1,physPct:1,magPct:1,atkPct:1,critDmg:1,healPct:1,bossPct:1,multiPct:1,firstPct:1,lowAtk:1,openPbuff:1,streakPct:.2,buffPct:2,winGold:1,winExp:.5,confPct:.5,atkConf:.6,scoutPct:1,lifesteal:.3,counter:1,...Object.fromEntries(Object.keys(FAMS).map(f=>['slay_'+f,1]))};
 function capMods(m){if(P&&P.jobKey==='x7e'){if(m.dblAtk){delete m.dblAtk;m.dblAct=true;}}else{delete m.dblAct;delete m.act3;}
  if(P&&P.jobKey==='x7c'){if(m.lovely2)m.lovely=1;}else{delete m.lovely;delete m.lovely2;}
  if(P&&P.jobKey==='x7d'){if(m.mikiri2){m.mikiri=.5;m.mikiriCrit=true;}if(m.mikiri>.5)m.mikiri=.5;if(m.stackPct>.08)m.stackPct=.08;}else{delete m.mikiri;delete m.mikiri2;delete m.stackPct;}for(const [k,v] of Object.entries(MOD_CAP))if(m[k]>v)m[k]=v;if(m.taken<-.8)m.taken=-.8;return m;}
@@ -3166,6 +3282,7 @@ function restore(json){
  }
  uqSeq=o.uqSeq||0;delete o.uqSeq;delete o.at;GS=o;normalize(GS);
  Object.entries(GS.fjobs||{}).forEach(([k,v])=>makeFusionJob(v.a,v.b,k,v.name));
+ GS.roster.forEach(m=>[m.jobKey,...(m.xtrees||[]).map(x=>x.k)].forEach(k=>{const r=/^evj_(demon|dragon|god)_(\d+)$/.exec(k||'');if(r)ensureEvoJob(r[1],+r[2]);}));
  {const mj=GS.mjobs||{},done=new Set();const mk=k=>{if(JOBS[k]||done.has(k))return;done.add(k);const v=mj[k];if(!v)return;mk(v.a);mk(v.b);makeMonMix(v.a,v.b);};Object.keys(mj).forEach(mk);}
  GS.roster.forEach(m=>{if(!m.mon)return;if(m.jobKey==='monster'||!JOBS[m.jobKey]){const old=JOBS.monster;old.G=old.G||buildTree(old);let rf=0;(m.tree||[]).forEach(id=>{const n=old.G.by[id];if(n)rf+=n.cost||0;});
    m.sp=(m.sp||0)+rf;m.tree=[];m.jobKey=famJobKey(SPECIES[m.sid]);if(rf)GS._monRefund=(GS._monRefund||0)+1;}});
@@ -3676,7 +3793,7 @@ function genCompanion(min){
  return {r,name:m.name,sub:JOBS[jk].name,m};
 }
 /* ===== スキルガチャ：100種のスキル図鑑（名前つき） ===== */
-const SKCATS=['atk','phys','mag','heal','guard','crit','item','lowhp','buff','scout'];
+const SKCATS=['atk','phys','mag','heal','guard','crit','item','lowhp','buff','scout','ail','drain','slay','sup'];
 const SKN={
  atk:['烈風拳','剛力撃','迅雷爪','鬼神拳','覇王撃','疾風牙','岩砕拳','百烈打','猛虎撃','天空拳'],
  phys:['斬鉄閃','破岩衝','轟雷斬','穿空突','烈火断','氷刃閃','旋風斬','月影斬','竜牙穿','星砕き'],
@@ -3687,14 +3804,20 @@ const SKN={
  item:['商人の眼','巧みの手','宝の袋','匠の術','拾い上手','目利き','福の手','財宝探し','運び屋','錬金の袋'],
  lowhp:['背水の構え','死線の牙','逆境の心','窮鼠の一撃','火事場の力','不死身','崖っぷち','起死回生','最後の砦','執念の刃'],
  buff:['気合','昂ぶりの炎','闘魂','覚醒','戦意高揚','鼓舞','奮起','闘気','魂の叫び','英雄の心'],
- scout:['友の手','絆の笛','縁結び','誘いの心','なかま呼び','やさしい目','餌付け上手','魔物の友','心の声','手なずけ名人']};
-const SKDEX=SKCATS.flatMap(c=>SKN[c].map((n,i)=>({id:c+i,name:n,cat:c,kind:i%2?'e':'s'})));
+ scout:['友の手','絆の笛','縁結び','誘いの心','なかま呼び','やさしい目','餌付け上手','魔物の友','心の声','手なずけ名人'],
+ ail:['毒蛇の牙','しびれ針','氷結の吐息','痺れ霧','猛毒の刃','凍てつく眼','麻痺の矢','毒霧の術','金縛り','氷牢の呪'],
+ drain:['吸血の牙','返し刃','魂喰らい','報復の鏡','生命吸収','反撃の構え','茨の鎧','逆鱗','生き血すすり','カウンター陣'],
+ slay:['竜殺し','悪魔祓い','獣狩り','死霊払い','精霊封じ','虫殺し','鳥落とし','植物刈り','物質砕き','スライム潰し'],
+ sup:['応援旗','勇気の歌','守護の陣','励ましの鈴','魔力の泉','希望の歌','結束の旗','祝福の鐘','鼓舞の陣','いやしの風']};
+const SLAYF=['dragon','demon','beast','undead','spirit','bug','bird','plant','material','slime'];
+const SKDEX=SKCATS.flatMap(c=>SKN[c].map((n,i)=>({id:c+i,name:n,cat:c,kind:c==='slay'?'e':i%2?'e':'s',fam:c==='slay'?SLAYF[i]:null})));
 function genGachaSkill(min){
  const r=Math.min(6,rollRarity(min)),e=pick(SKDEX),t={2:2,3:3,4:5,5:7,6:11}[r];
  let raw=null;
  if(e.kind==='s'){for(let i=0;i<30&&!raw;i++){const x=CATS[e.cat].gen(t);if(x.skill)raw=x;}if(!raw&&SKG[e.cat])raw={skill:SKG[e.cat](t)};}
  if(!raw){for(let i=0;i<30&&!raw;i++){const x=CATS[e.cat].gen(t);if(x.eff)raw=x;}}
  if(!raw)raw=CATS[e.cat].gen(t);
+ if(e.cat==='slay'&&e.fam&&FAMS[e.fam])raw={eff:{['slay_'+e.fam]:+(.2+.08*t).toFixed(2)}};
  const u=makeUniq(e.cat,1,raw);u.name=e.name;if(u.skill){u.skill.name=e.name;u.skill.uq=false;u.skill.gs=true;}
  if(u.skill){tagSkill(u.skill);u.skill.desc=skillDesc(u.skill);u.desc=`とくぎ MP${u.skill.mp}：${u.skill.desc}`;}
  u.rar=r;u.gacha=true;u.dex=e.id;GS.sbag.push(u);GS.skDex=GS.skDex||{};GS.skDex[e.id]=1;
@@ -3708,7 +3831,7 @@ function lineupComp(){
   ${[...SPJOBS6.map(k=>[k,6]),['x7a',7],['x7b',7],['x7c',7],['x7d',7],['x7e',7]].map(([k,r])=>`<div class="lu sec r${r}"><span class="sil">${heroSprite({id:'lu'+k,name:'?',jobKey:k,rarity:r,lv:1},'bust')}<em>？</em></span><small>${'？'.repeat(r===7?4:3)}</small></div>`).join('')}</div>`;
 }
 function lineupSkill(){
- const own=GS.skDex||{},CN2={atk:'攻撃',phys:'物理',mag:'呪文',heal:'回復',guard:'守り',crit:'会心',item:'道具',lowhp:'ピンチ',buff:'強化',scout:'スカウト'};
+ const own=GS.skDex||{},CN2={atk:'攻撃',phys:'物理',mag:'呪文',heal:'回復',guard:'守り',crit:'会心',item:'道具',lowhp:'ピンチ',buff:'強化',scout:'スカウト',ail:'状態異常',drain:'吸収・反撃',slay:'特効',sup:'サポート'};
  return `<div class="lus">${SKCATS.map(c=>`<div class="lusc"><b>${CN2[c]}</b>${SKDEX.filter(e=>e.cat===c).map(e=>`<span class="${own[e.id]?'got':''}">${esc(e.name)}<i>${e.kind==='s'?'技':'能力'}</i></span>`).join('')}</div>`).join('')}</div>`;
 }
 function gachaFeat(k){
@@ -4360,7 +4483,7 @@ const agoT=t=>{const m=Math.floor((Date.now()-t)/60000);return m<60?`${Math.max(
 function masteredJobs(h){return Object.entries(h.trees||{}).filter(([k,t])=>isMastered(t)).map(([k])=>k);}
 function specialAvail(h){
  const ms=masteredJobs(h),out=new Set();
- ms.forEach(k=>{const a=JOBS[k].arch;if(a&&SPECIAL_BY[a])out.add(SPECIAL_BY[a]);});
+ ms.forEach(k=>{if(JOBS['ex_'+k])out.add('ex_'+k);});
  if(ms.length>=3)out.add('overlord');
  return [...out];
 }
@@ -5059,7 +5182,7 @@ function renderFusion(aId,bId,pj,msg){
  $('#bk').onclick=()=>renderMain('party');
 }
 /* 鏡の試練：自分のなかまの影と戦う。クリアで合体の書 */
-const MIR_F=[2.45,1.8,1.35],MIR_SH=.15;let MIR_K=1.25,MIR_HP=4.5;
+const MIR_F=[2.45,1.8,1.35],MIR_SH=.15;let MIR_K=.78,MIR_HP=2.1;
 function mirrorPair(){return party().filter(m=>!m.hero&&!m.mon).sort((a,b)=>memPow(b)-memPow(a)).slice(0,2);}
 function mirrorMoves(m){
  const sk=as(m,allSkills).filter(s=>['phys','multi','mag','hybrid','sig'].includes(s.type)).slice(0,4);
@@ -5069,7 +5192,12 @@ function mirrorMoves(m){
 function mirrorFoe(m,k,kind){
  const s=as(m,()=>({hp:maxHP(),atk:S('str')*2,int:S('int')*2,def:S('def')*1.2,agi:S('agi')}));
  const canHeal=as(m,allSkills).some(q=>q.type==='heal');
- return {name:'影の'+m.name,sp:SPECIES.xs_imp,sid:'xs_imp',fam:'demon',rank:10,kind,mirror:true,shiny:false,metal:false,
+ /* 本人のツリー・ガチャスキル・装備の効果もそのままコピー（上限つきの最終値） */
+ const md=as(m,mods),cr=Math.min(.92,(md.crit||0)+.05);
+ const offP=(1+(md.dmgPct||0)+(md.physPct||0)+(md.atkPct||0)*.5)*(1+cr*(.5+(md.critDmg||0))),offM=(1+(md.dmgPct||0)+(md.magPct||0))*(1+Math.min(1,md.magCrit||0)*.5);
+ s.atk*=offP;s.int*=offM;
+ const cp={mTaken:Math.max(-.8,md.taken||0),mEvade:Math.min(.8,md.evade||0),mRegen:Math.min(.3,(md.hpRegen||0)+(md.teamRegen||0)),mBar:Math.min(.5,md.barrier||0),mFoeAtk:Math.min(.8,md.foeAtk||0),acts:nAct(m)};
+ return {...cp,name:'影の'+m.name,sp:SPECIES.xs_imp,sid:'xs_imp',fam:'demon',rank:10,kind,mirror:true,shiny:false,metal:false,
   look:{id:'mir'+m.id,name:m.name,jobKey:m.jobKey,rarity:m.rarity,hero:false,app:m.app,fz:m.fz},
   hp:Math.round(s.hp*k),atk:Math.round(s.atk*k),def:Math.round(s.def*k),int:Math.round(s.int*k),agi:s.agi,exp:Math.round(m.lv*30),gold:Math.round(m.lv*8),moves:mirrorMoves(m),spRate:.45,frozen:false,mHeal:canHeal};
 }
@@ -5077,7 +5205,7 @@ function mirrorFoes(){
  const [A,B]=D.mir.map(id=>GS.roster.find(x=>x.id===id));if(!A||!B)return rollGroup();
  if(D.floor<D.total){const g=[mirrorFoe(A,MIR_K,'elite'),mirrorFoe(B,MIR_K,'elite')];
   /* 1階の影：本人の技だけを使う（＋力をためる）。賢く狙う。最初からシールド */
-  g.forEach(x=>{x.hp=Math.round(x.hp*MIR_HP);x.max=x.hp;x.ai=['charge'];x.aiP=.25;x.aiK=1.6;x.sh=Math.round(x.max*MIR_SH);x.spRate=.55;});return g;}
+  g.forEach(x=>{x.hp=Math.round(x.hp*MIR_HP);x.max=x.hp;x.ai=['charge'];x.aiP=.25;x.aiK=1.6;x.sh=Math.round(x.max*Math.max(MIR_SH,x.mBar));x.spRate=.55;});return g;}
  const a=mirrorFoe(A,MIR_K,'boss'),b=mirrorFoe(B,MIR_K,'boss');
  const e={...a,name:'影の'+mixName(A.name,B.name),hp:a.hp+b.hp,atk:a.atk+b.atk,def:a.def+b.def,int:a.int+b.int,agi:Math.max(a.agi,b.agi),exp:a.exp+b.exp,gold:a.gold+b.gold,
   look:{id:'mirF'+A.id+B.id,name:mixName(A.name,B.name),jobKey:A.jobKey,rarity:A.rarity,hero:false,fz:{A:fzSnap(A),B:fzSnap(B)}},
@@ -5086,7 +5214,7 @@ function mirrorFoes(){
  e.max=e.hp;
  /* 影の合体ボスは敵AIをしっかり使う（ため→息切れの隙はあり） */
  e.ai=['charge',...AI_BOSS.slice().sort(()=>Math.random()-.5).slice(0,3),'regen'];e.aiB=true;e.aiP=.5;e.aiK=1.8;
- e.moves=[...a.moves,...b.moves,['合体奥義・影','all',1.25],['ダブルインパクト','phys',2.4]];e.acts=4;e.mHeal=a.mHeal||b.mHeal;e.sh=Math.round(e.max*MIR_SH);
+ e.moves=[...a.moves,...b.moves,['合体奥義・影','all',1.25],['ダブルインパクト','phys',2.4]];e.acts=4;e.mHeal=a.mHeal||b.mHeal;for(const k of ['mEvade','mRegen','mBar','mFoeAtk'])e[k]=Math.max(a[k],b[k]);e.mTaken=Math.min(a.mTaken,b.mTaken);e.sh=Math.round(e.max*Math.max(MIR_SH,e.mBar));
  return e;
 }
 const foeSpr=e=>e.look?heroSprite(e.look,'full'):monSprite(e.sp,e.shiny);
@@ -5280,7 +5408,8 @@ function doBreed(a,b,pick4){
  const pl=breedPlan(a,b),evid=!pl.secret&&pl.ev,fzid=!pl.secret&&!evid&&fzBreedId(a,b);let sid=evid||fzid||pl.secret||pick(pl.cands);
  if(!evid&&!fzid&&!pl.secret&&Math.random()<.12){const alt=famSpecies(SPECIES[sid].fam).filter(s=>s.rank===SPECIES[sid].rank&&!s.xsp&&s.id!==sid);if(alt.length)sid=pick(alt).id;}
  const pool=breedSkillPool(a,b),inh=(pick4||[]).map(n=>pool.find(x=>x.name===n)).filter(Boolean).slice(0,4);
- const child=newMonster(sid,Math.random()<pl.shinyP,pl.plus,inh,makeMonMix(a.jobKey,b.jobKey));
+ const csp=SPECIES[sid],cjk=csp&&csp.evo&&csp.evoGen&&EVO_SIG[csp.evoFam]?ensureEvoJob(csp.evoFam,evoTier(csp.evoGen)):makeMonMix(a.jobKey,b.jobKey);
+ const child=newMonster(sid,Math.random()<pl.shinyP,pl.plus,inh,cjk);
  const ba=monBase(a),bb=monBase(b);STATS.forEach(([k])=>child.st[k]+=Math.floor(((ba[k]||0)+(bb[k]||0))*.05));
  /* 血統（何代重ねたか）：両親の平均+1。代を重ねるほど能力が少しずつ上がる（進化形は進化で伸びるので対象外） */
  child.lg=Math.floor(((a.lg||0)+(b.lg||0))/2)+1;if(SPECIES[child.sid].evo)child.lg=Math.max(child.lg,SPECIES[child.sid].evoGen||1);if(!SPECIES[child.sid].evo){const add=Math.round(.3*child.lg);STATS.forEach(([k])=>child.st[k]+=add);}
@@ -5382,6 +5511,15 @@ function doSynth(a,b){
  u.rar=r;u.gacha=true;u.synth=true;if(pl.kind==='secret')u.secret=true;
  GS.sbag=GS.sbag.filter(x=>x!==a&&x!==b);GS.sbag.push(u);bump('synth');return {u,pl};
 }
+/* 手持ちスキルを「似た効果」でまとめて並べる */
+const SYG=[['技：物理',u=>u.skill&&['phys','multi','hybrid'].includes(u.skill.type)],['技：呪文',u=>u.skill&&u.skill.type==='mag'],['技：回復',u=>u.skill&&u.skill.type==='heal'],['技：強化・守り',u=>u.skill&&['buff','sanct'].includes(u.skill.type)],['技：その他',u=>!!u.skill],
+ ['攻撃アップ',u=>/^(dmgPct|physPct|atkPct|magPct|crit|critDmg|magCrit|echo|bossPct|multiPct|firstPct|lowAtk|openPbuff|streakPct|buffPct)$/.test(sygKey(u))],
+ ['守り',u=>/^(taken|barrier|evade|counter|thorns|wall|endure|foeAtk)$/.test(sygKey(u))],
+ ['回復・MP',u=>/^(hpRegen|teamRegen|healPct|guardHeal|killHeal|postHeal|lifesteal|mpRegen|mpCut|healToDmg|killMp)$/.test(sygKey(u))],
+ ['状態異常',u=>/^(atkPoison|atkStun|atkSteal|atkConf|confPct)$/.test(sygKey(u))],['特効',u=>/^slay_/.test(sygKey(u))],
+ ['道具・スカウト・報酬',u=>/^(itemPct|dropPct|scoutPct|runPct|winExp|winGold|itemFree)$/.test(sygKey(u))],['能力値',u=>/^(s_|all$|hpFlat|mpFlat)/.test(sygKey(u))],['その他',()=>true]];
+function sygKey(u){if(u.skill){const k=u.skill;return 'skill_'+k.type+'_'+['healAll','aoe','drain','poison','stun','freeze','steal','crit','self','guardAfter','pbuff','weaken','armor','pierce'].filter(f=>k[f]).join('+');}const e=u.eff||{};const ks=Object.keys(e).filter(k=>k!=='n');const main=ks.find(k=>!/^(s_|all$|hpFlat|mpFlat)/.test(k));return main||ks[0]||'';}
+function sygOf(u){return SYG.findIndex(([,f])=>f(u));}
 function renderSynth(ia,ib,msg){
  tabbar(false);wide(false);
  const bag=GS.sbag,A=bag[ia],Bs=bag[ib];
@@ -5395,7 +5533,10 @@ function renderSynth(ia,ib,msg){
   ${prev}<button class="cta" id="go" ${A&&Bs?'':'disabled'}>合成する</button>
   <p class="sub" style="margin-top:6px">ひみつの組み合わせ 発見：${found} / ${SY_SECRET.length}　${found?`（${Object.keys(GS.syDex).map(esc).join('・')}）`:''}</p></div>
  <div class="win"><h2>手持ちのスキル（${bag.length}）</h2><p class="sub">だれにも つけていないスキルだけ 合成できます。</p>
-  ${bag.length?`<div class="sylist">${bag.map((u,i)=>`<button class="syb ${i===ia||i===ib?'inp':''}" data-i="${i}">${card(u)}<em>${u.skill?'技':'能力'}</em></button>`).join('')}</div>`:'<p class="sub">スキルがありません。スキルガチャで手に入ります。</p>'}</div>`;
+  ${bag.length?(()=>{const ord=bag.map((u,i)=>({u,i,g:sygOf(u),k:sygKey(u),v:u.skill?(u.skill.pow||0):Math.abs(Object.values(u.eff||{}).find(x=>typeof x==='number')||0)})).sort((a,b)=>a.g-b.g||a.k.localeCompare(b.k)||b.u.rar-a.u.rar||b.v-a.v||a.u.name.localeCompare(b.u.name));
+   let html='',last=-1;for(const o of ord){if(o.g!==last){if(last>=0)html+='</div>';html+=`<p class="sub" style="margin:10px 0 4px"><b>${SYG[o.g][0]}</b>（${ord.filter(x=>x.g===o.g).length}）</p><div class="sylist">`;last=o.g;}
+    html+=`<button class="syb ${o.i===ia||o.i===ib?'inp':''}" data-i="${o.i}">${card(o.u)}<em>${o.u.skill?'技':'能力'}</em></button>`;}
+   return html+'</div>';})():'<p class="sub">スキルがありません。スキルガチャで手に入ります。</p>'}</div>`;
  document.querySelectorAll('.syb').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;
   if(i===ia)renderSynth(ib,null);else if(i===ib)renderSynth(ia,null);else if(ia==null)renderSynth(i,ib);else if(ib==null)renderSynth(ia,i);else renderSynth(ia,i);});
  $('#go').onclick=async()=>{const {u,pl}=doSynth(A,Bs);saveGame();await synthShow(u,pl);};
@@ -6080,8 +6221,10 @@ function mult(kind,normal){
  return x;
 }
 let LASTCRIT=false;
-const hitFoe=async n=>{if(E.mark&&E.mark.n>0)n*=1+E.mark.v;if(B&&B.pdown&&B.pdown.n>0)n*=1-B.pdown.v;if(E.tired&&B&&B.turn<=E.tired)n*=1.5;n=Math.max(1,Math.round(n));if(E.metal)n=Math.min(n,LASTCRIT?Math.ceil(E.max/2):Math.random()<.3?2:1);if(E.hard)n=LASTCRIT?3:1;
- if(E.sh>0&&!E.hard){const pm=PIERCE?2:1,ab=Math.min(E.sh,n*pm);E.sh-=ab;n-=Math.ceil(ab/pm);if(ab)await say(`${E.name}の シールドが ${ab} ふせいだ！${E.sh?'':'（シールドが くだけた！）'}`);if(n<=0){LASTCRIT=false;draw();return 0;}}const wc=LASTCRIT;LASTCRIT=false;pop(n,wc?'crit':'','foe');SE(wc?'crit':'hit');E.hp=Math.max(0,E.hp-n);if(E.sleep){E.sleep=0;setTimeout(()=>{},0);}const f=fel(E);if(f){f.classList.remove('hit');void f.offsetWidth;f.classList.add('hit');}await say(`${E.name}に <span class="dmg">${n}</span> のダメージ！`);return n;};
+const hitFoe=async n=>{if(E.mEvade&&Math.random()<E.mEvade){await say(`${E.name}は ひらりと かわした！`);return 0;}if(E.mTaken)n*=1+E.mTaken;if(E.mFoeAtk)n*=1-E.mFoeAtk;if(E.mark&&E.mark.n>0)n*=1+E.mark.v;if(B&&B.pdown&&B.pdown.n>0)n*=1-B.pdown.v;if(E.tired&&B&&B.turn<=E.tired)n*=1.5;n=Math.max(1,Math.round(n));if(E.metal)n=Math.min(n,LASTCRIT?Math.ceil(E.max/2):Math.random()<.3?2:1);if(E.hard)n=LASTCRIT?3:1;
+ if(E.sh>0&&!E.hard){const pm=PIERCE?2:1,ab=Math.min(E.sh,n*pm);E.sh-=ab;n-=Math.ceil(ab/pm);if(ab)await say(`${E.name}の シールドが ${ab} ふせいだ！${E.sh?'':'（シールドが くだけた！）'}`);if(n<=0){LASTCRIT=false;draw();return 0;}}const wc=LASTCRIT;LASTCRIT=false;pop(n,wc?'crit':'','foe');SE(wc?'crit':'hit');E.hp=Math.max(0,E.hp-n);if(E.sleep){E.sleep=0;setTimeout(()=>{},0);}const f=fel(E);if(f){f.classList.remove('hit');void f.offsetWidth;f.classList.add('hit');}await say(`${E.name}に <span class="dmg">${n}</span> のダメージ！`);
+ if(P&&B&&GS&&GS.roster.includes(P)&&P.hp>0){const ls=mods().lifesteal;if(ls>0){const h=Math.min(maxHP()-P.hp,Math.round(n*ls));if(h>0){P.hp+=h;await say(`${P.name}は HPを ${h} 吸収した！`);}}}
+ return n;};
 async function critRoll(force){const m=mods();if(force||(B&&B.critAll>0&&!P.mon)||Math.random()<0.08+(m.crit||0)){fxPlay('crit','foe',{wait:0});await say('かいしんの いちげき！');hab('crit');LASTCRIT=true;return 1.6+(m.critDmg||0);}return 1;}
 let PIERCE=false;
 const physHit=async(pow,normal,force)=>{const c=await critRoll(force);return hitFoe(S('str')*2*pow*c*mult('phys',normal)*rnd(.9,1.1)-(PIERCE?0:E.def));};
@@ -6250,6 +6393,7 @@ async function aiEnd(){/* ターンの終わり */
   if(m.bs.seal>0)m.bs.seal--;}
  if(B.pdown&&B.pdown.n>0){B.pdown.n--;if(!B.pdown.n){B.pdown=null;await say('味方の力が もとにもどった。');}}
  if(B.hcut>0)B.hcut--;
+ for(const e of aliveF())if(e.mRegen&&e.hp<e.max){const h=Math.round(e.max*e.mRegen);e.hp=Math.min(e.max,e.hp+h);await say(`${e.name}の HPが ${h} 回復した。`);}
  for(const e of aliveF())if((e.ai||[]).includes('regen')&&e.hp<e.max){const h=Math.round(e.max*(e.aiB?.03:.05));e.hp=Math.min(e.max,e.hp+h);await say(`${e.name}の HPが ${h} 再生した。`);}
 }
 async function foeAct(){
