@@ -1085,7 +1085,7 @@ function pageJob(job,p,v2){
 /* 上限に届いたあとのページでは、上限のある効果を能力値アップにおきかえる（ムダにならないように） */
 const OVF_ST={dmgPct:'s_str',physPct:'s_str',atkPct:'s_str',critDmg:'s_str',bossPct:'s_str',multiPct:'s_str',firstPct:'s_str',lowAtk:'s_str',openPbuff:'s_str',streakPct:'s_str',buffPct:'s_str',crit:'s_str',
  magPct:'s_int',healPct:'s_int',healToDmg:'s_int',magCrit:'s_int',echo:'s_int',foeAtk:'s_def',thorns:'s_def',taken:'s_def',
- hpRegen:'s_vit',teamRegen:'s_vit',guardHeal:'s_vit',killHeal:'s_vit',postHeal:'s_vit',barrier:'s_vit',endure:'s_vit',evade:'s_agi',atkStun:'s_agi',atkSteal:'s_agi',winExp:'all',winGold:'all',itemFree:'all',scoutPct:'s_agi'};
+ hpRegen:'s_vit',teamRegen:'s_vit',guardHeal:'s_vit',killHeal:'s_vit',postHeal:'s_vit',barrier:'s_vit',endure:'s_vit',evade:'s_agi',atkStun:'s_agi',atkSteal:'s_agi',winExp:'all',winGold:'all',itemFree:'all'};
 const ovfCap=k=>k==='taken'?.8:MOD_CAP[k];
 function rawPageSum(job,q){job._rs=job._rs||{};if(job._rs[q])return job._rs[q];const o={};
  const ns=q<=1?pageG(job,1).nodes:buildTreeRaw(pageJob(job,q)).nodes;
@@ -3158,11 +3158,11 @@ function mods(){
  for(const k of Object.keys(Bq))if(!SPLIT_CAP.has(k)){if(MOD_CAP[k]!=null&&A[k]>MOD_CAP[k])A[k]=MOD_CAP[k];if(k==='taken'&&A[k]<-.8)A[k]=-.8;}
  return A;
 }
-const SPLIT_CAP=new Set(['scoutPct','dmgPct','physPct','magPct','atkPct','critDmg','healPct','bossPct','multiPct','firstPct','lowAtk','openPbuff','buffPct']);
+const SPLIT_CAP=new Set(['dmgPct','physPct','magPct','atkPct','critDmg','healPct','bossPct','multiPct','firstPct','lowAtk','openPbuff','buffPct']);
 /* 上限：回避80%・受けるダメージ−80%まで、会心は基本とあわせて100%まで、確率の効果は100%まで（与ダメージ%などは無限） */
 const MOD_CAP={evade:.8,crit:.92,magCrit:1,echo:1,atkStun:1,atkSteal:1,itemFree:1,
  foeAtk:.8,hpRegen:.3,teamRegen:.3,guardHeal:.3,killHeal:.3,postHeal:.3,barrier:.5,thorns:1,healToDmg:1,endure:2,
- dmgPct:1,physPct:1,magPct:1,atkPct:1,critDmg:1,healPct:1,bossPct:1,multiPct:1,firstPct:1,lowAtk:1,openPbuff:1,streakPct:.2,buffPct:2,winGold:1,winExp:.5,confPct:.5,atkConf:.6,scoutPct:1,lifesteal:.3,counter:1,...Object.fromEntries(Object.keys(FAMS).map(f=>['slay_'+f,1]))};
+ dmgPct:1,physPct:1,magPct:1,atkPct:1,critDmg:1,healPct:1,bossPct:1,multiPct:1,firstPct:1,lowAtk:1,openPbuff:1,streakPct:.2,buffPct:2,winGold:1,winExp:.5,confPct:.5,atkConf:.6,lifesteal:.3,counter:1,...Object.fromEntries(Object.keys(FAMS).map(f=>['slay_'+f,1]))};
 function capMods(m){if(P&&P.jobKey==='x7e'){if(m.dblAtk){delete m.dblAtk;m.dblAct=true;}}else{delete m.dblAct;delete m.act3;}
  if(P&&P.jobKey==='x7c'){if(m.lovely2)m.lovely=1;}else{delete m.lovely;delete m.lovely2;}
  if(P&&P.jobKey==='x7d'){if(m.mikiri2){m.mikiri=.5;m.mikiriCrit=true;}if(m.mikiri>.5)m.mikiri=.5;if(m.stackPct>.08)m.stackPct=.08;}else{delete m.mikiri;delete m.mikiri2;delete m.stackPct;}for(const [k,v] of Object.entries(MOD_CAP))if(m[k]>v)m[k]=v;if(m.taken<-.8)m.taken=-.8;return m;}
